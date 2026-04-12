@@ -1,0 +1,18 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+<item
+    android:id="@+id/nav_dashboard"
+    android:title="الرئيسية"
+    android:icon="@drawable/home" />
+<item
+    android:id="@+id/nav_reports"
+    android:title="التقارير"
+    android:icon="@drawable/ic_category" />
+<item
+    android:id="@+id/nav_transactions"
+    android:title="المعاملات"
+    android:icon="@drawable/transactions" />
+<item
+    android:id="@+id/nav_settings"
+    android:title="الإعدادات"
+    android:icon="@drawable/ic_settings" />
+</menu>
