@@ -23,6 +23,7 @@ import com.example.balanc.CategoriesActivity;
 import com.example.balanc.R;
 import com.example.balanc.database.MyBalanceViewModel;
 import com.example.balanc.databinding.FragmentSetingBinding;
+import com.example.balanc.logic.InputValidator;
 
 public class SettingsFragment extends Fragment {
 
@@ -77,13 +78,7 @@ public class SettingsFragment extends Fragment {
         binding.spinnerCurrency.setAdapter(adapter);
 
         String savedCurrency = sharedPreferences.getString(KEY_CURRENCY, "USD");
-        int position = 0;
-        for (int i = 0; i < currencyCodes.length; i++) {
-            if (currencyCodes[i].equals(savedCurrency)) {
-                position = i;
-                break;
-            }
-        }
+        int position = InputValidator.resolveCurrencyIndex(currencyCodes, savedCurrency);
         binding.spinnerCurrency.setSelection(position);
 
         binding.spinnerCurrency.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {

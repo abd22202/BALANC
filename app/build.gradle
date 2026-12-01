@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    id 'jacoco'
 }
 
 android {
@@ -29,6 +30,15 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
+    }
+
+    testOptions {
+        unitTests.all {
+            jacoco {
+                includeNoLocationClasses = true
+                excludes = ['jdk.internal.*']
+            }
+        }
     }
 }
 
@@ -74,5 +84,61 @@ dependencies {
     dependencies {
         implementation 'androidx.viewpager2:viewpager2:1.0.0'
         implementation 'com.google.android.material:material:1.9.0' // لـ TabLayout
+    }
+}
+
+jacoco {
+    toolVersion = "0.8.12"
+}
+
+def jacocoExcludes = [
+        '**/R.class',
+        '**/R$*.class',
+        '**/BuildConfig.*',
+        '**/Manifest*.*',
+        '**/*_Impl*.*',
+        '**/databinding/**/*.*',
+        '**/BR.*',
+        '**/DataBinderMapperImpl*.*',
+        '**/*Activity*.class',
+        '**/*Fragment*.class',
+        '**/*Adapter*.class'
+]
+
+def debugClassesTree = {
+    fileTree(
+            dir: layout.buildDirectory.dir('intermediates/javac/debug/compileDebugJavaWithJavac/classes'),
+            excludes: jacocoExcludes
+    )
+}
+
+tasks.register('jacocoTestReport', JacocoReport) {
+    dependsOn 'testDebugUnitTest'
+
+    reports {
+        xml.required = true
+        html.required = true
+    }
+
+    sourceDirectories.setFrom(files("${projectDir}/src/main/java"))
+    classDirectories.setFrom(files(debugClassesTree()))
+    executionData.setFrom(fileTree(dir: layout.buildDirectory, includes: ['jacoco/testDebugUnitTest.exec']))
+}
+
+tasks.register('jacocoCoverageVerification', JacocoCoverageVerification) {
+    dependsOn 'jacocoTestReport'
+
+    sourceDirectories.setFrom(files("${projectDir}/src/main/java"))
+    classDirectories.setFrom(files(debugClassesTree()))
+    executionData.setFrom(fileTree(dir: layout.buildDirectory, includes: ['jacoco/testDebugUnitTest.exec']))
+
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.70
+            }
+        }
     }
 }

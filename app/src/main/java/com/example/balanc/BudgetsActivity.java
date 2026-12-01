@@ -15,6 +15,9 @@ import com.example.balanc.database.Budget;
 import com.example.balanc.database.Category;
 import com.example.balanc.database.Transaction;
 import com.example.balanc.database.MyBalanceViewModel;
+import com.example.balanc.logic.BudgetCalculator;
+import com.example.balanc.logic.DateRangeHelper;
+import com.example.balanc.logic.InputValidator;
 import java.util.*;
 
 public class BudgetsActivity extends AppCompatActivity {
@@ -24,6 +27,7 @@ public class BudgetsActivity extends AppCompatActivity {
     private BudgetsAdapter adapter;
     private List<Category> allCategories = new ArrayList<>();
     private int currentMonth, currentYear;
+    private List<Budget> currentBudgets = new ArrayList<>();
     private double overallLimit = 0;
     private double overallSpent = 0;
     private Map<Integer, Double> spentMap = new HashMap<>();
@@ -65,19 +69,15 @@ public class BudgetsActivity extends AppCompatActivity {
     }
 
     private void changeMonth(int delta) {
-        Calendar cal = Calendar.getInstance();
-        cal.set(currentYear, currentMonth, 1);
-        cal.add(Calendar.MONTH, delta);
-        currentMonth = cal.get(Calendar.MONTH);
-        currentYear = cal.get(Calendar.YEAR);
+        DateRangeHelper.MonthYear next = DateRangeHelper.shiftMonth(currentYear, currentMonth, delta);
+        currentMonth = next.getMonth();
+        currentYear = next.getYear();
         updateMonthDisplay();
         loadData();
     }
 
     private void updateMonthDisplay() {
-        String[] months = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-                "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
-        binding.tvMonthYear.setText(months[currentMonth] + " " + currentYear);
+        binding.tvMonthYear.setText(DateRangeHelper.formatMonthYear(currentMonth, currentYear));
     }
 
     private void loadData() {
@@ -96,49 +96,27 @@ public class BudgetsActivity extends AppCompatActivity {
 
     private void fetchBudgetsAndExpenses() {
         viewModel.getBudgetsForMonth(currentMonth, currentYear).observe(this, budgets -> {
-
-
+            currentBudgets = budgets != null ? budgets : new ArrayList<>();
+            BudgetCalculator.BudgetSummary summary = BudgetCalculator.calculateSummary(currentBudgets, Collections.emptyList());
             limitMap.clear();
-
-            overallLimit = 0;
-
-            if (budgets != null) {
-
-                for (Budget b : budgets) {
-
-                    if (b.getCategoryId() == -1) {
-                        overallLimit = b.getLimitAmount();
-                    } else {
-                        limitMap.put(b.getCategoryId(), b.getLimitAmount());
-                    }
-                }
-            }
+            limitMap.putAll(summary.getLimitMap());
+            overallLimit = summary.getOverallLimit();
             fetchExpenses();
         });
     }
 
     private void fetchExpenses() {
-        Calendar cal = Calendar.getInstance();
-        cal.set(currentYear, currentMonth, 1, 0, 0, 0);
-        Date start = cal.getTime();
-        cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
-        cal.set(Calendar.HOUR_OF_DAY, 23);
-        cal.set(Calendar.MINUTE, 59);
-        cal.set(Calendar.SECOND, 59);
-        Date end = cal.getTime();
+        Date start = DateRangeHelper.getMonthStart(currentYear, currentMonth);
+        Date end = DateRangeHelper.getMonthEnd(currentYear, currentMonth);
 
         viewModel.getTransactionsByDateRange(start, end).observe(this, transactions -> {
-            if (transactions == null) transactions = new ArrayList<>();
-
+            BudgetCalculator.BudgetSummary summary = BudgetCalculator.calculateSummary(currentBudgets, transactions);
+            limitMap.clear();
+            limitMap.putAll(summary.getLimitMap());
             spentMap.clear();
-            overallSpent = 0;
-            for (Transaction t : transactions) {
-                if ("expense".equals(t.getType())) {
-                    spentMap.put(t.getCategoryId(),
-                            spentMap.getOrDefault(t.getCategoryId(), 0.0) + t.getAmount());
-                    overallSpent += t.getAmount();
-                }
-            }
+            spentMap.putAll(summary.getSpentMap());
+            overallLimit = summary.getOverallLimit();
+            overallSpent = summary.getOverallSpent();
 
             // Update UI
             updateOverallUI();
@@ -150,17 +128,16 @@ public class BudgetsActivity extends AppCompatActivity {
     }
 
     private void updateOverallUI() {
-        binding.tvOverallAmount.setText(String.format("%.2f", overallLimit));
-        binding.tvOverallSpent.setText(String.format("المصروف: %.2f", overallSpent));
+        binding.tvOverallAmount.setText(BudgetCalculator.formatAmount(overallLimit));
+        binding.tvOverallSpent.setText(BudgetCalculator.formatSpentLabel(overallSpent));
         double remaining = overallLimit - overallSpent;
-        binding.tvOverallRemaining.setText(String.format("المتبقي: %.2f", remaining));
+        binding.tvOverallRemaining.setText(BudgetCalculator.formatRemainingLabel(remaining));
         if (remaining < 0) {
             binding.tvOverallRemaining.setTextColor(getColor(R.color.red));
         } else {
             binding.tvOverallRemaining.setTextColor(getColor(R.color.green));
         }
-        int progress = overallLimit > 0 ? (int) ((overallSpent / overallLimit) * 100) : 0;
-        progress = Math.min(progress, 100);
+        int progress = BudgetCalculator.calculateProgress(overallSpent, overallLimit);
         binding.progressOverall.setProgress(progress);
         if (progress > 100) {
             binding.progressOverall.getProgressDrawable().setColorFilter(
@@ -195,8 +172,8 @@ public class BudgetsActivity extends AppCompatActivity {
                     }
                     double amount;
                     try {
-                        amount = Double.parseDouble(amountStr);
-                    } catch (NumberFormatException e) {
+                        amount = InputValidator.parseBudgetAmount(amountStr);
+                    } catch (IllegalArgumentException e) {
                         Toast.makeText(this, "مبلغ غير صحيح", Toast.LENGTH_SHORT).show();
                         return;
                     }

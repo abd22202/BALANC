@@ -16,6 +16,7 @@ import com.example.balanc.databinding.ActivityAddTransactionBinding;
 import com.example.balanc.database.Category;
 import com.example.balanc.database.Transaction;
 import com.example.balanc.database.MyBalanceViewModel;
+import com.example.balanc.logic.InputValidator;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.List;
@@ -160,13 +161,17 @@ public class AddTransactionActivity extends AppCompatActivity {
         builder.setView(dialogView)
                 .setTitle("إضافة فئة جديدة")
                 .setPositiveButton("إضافة", (dialog, which) -> {
-                    String name = etName.getText().toString().trim();
-                    String icon = etIcon.getText().toString().trim();
-                    if (name.isEmpty()) {
+                    String name;
+                    try {
+                        name = InputValidator.normalizeCategoryName(etName.getText().toString());
+                    } catch (IllegalArgumentException e) {
                         Toast.makeText(this, "أدخل اسم الفئة", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    if (icon.isEmpty()) icon = "📁";
+                    String icon = InputValidator.normalizeCategoryIcon(
+                            etIcon.getText().toString(),
+                            InputValidator.DEFAULT_TRANSACTION_CATEGORY_ICON
+                    );
 
                     Category newCategory = new Category(name, icon, getRandomColor());
                     viewModel.insertCategory(newCategory);
@@ -177,8 +182,7 @@ public class AddTransactionActivity extends AppCompatActivity {
     }
 
     private int getRandomColor() {
-        int[] colors = {0xFFFF5722, 0xFF2196F3, 0xFF4CAF50, 0xFFFFC107, 0xFFE91E63, 0xFF9C27B0};
-        return colors[(int) (Math.random() * colors.length)];
+        return InputValidator.getRandomColor(InputValidator.TRANSACTION_CATEGORY_COLORS);
     }
 
     private void saveTransaction() {
@@ -189,16 +193,15 @@ public class AddTransactionActivity extends AppCompatActivity {
         }
         double amount;
         try {
-            amount = Double.parseDouble(amountStr);
-            if (amount <= 0) throw new NumberFormatException();
-        } catch (NumberFormatException e) {
+            amount = InputValidator.parseTransactionAmount(amountStr);
+        } catch (IllegalArgumentException e) {
             binding.etAmount.setError("أدخل مبلغاً صحيحاً أكبر من صفر");
             return;
         }
 
         String type = binding.radioIncome.isChecked() ? "income" : "expense";
 
-        if (selectedCategoryId == -1) {
+        if (!InputValidator.isCategorySelected(selectedCategoryId)) {
             Toast.makeText(this, "اختر الفئة", Toast.LENGTH_SHORT).show();
             return;
         }

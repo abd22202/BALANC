@@ -10,7 +10,8 @@ import com.example.balanc.database.MyBalanceViewModel;
 import com.example.balanc.databinding.ActivityReportsBinding;
 import com.example.balanc.database.Category;
 import com.example.balanc.database.Transaction;
-import com.example.balanc.database.MyBalanceViewModel;
+import com.example.balanc.logic.DateRangeHelper;
+import com.example.balanc.logic.ReportCalculator;
 import com.github.mikephil.charting.charts.BarChart;
 import com.github.mikephil.charting.charts.PieChart;
 import com.github.mikephil.charting.components.XAxis;
@@ -53,9 +54,7 @@ public class ReportsActivity extends AppCompatActivity {
     private void setupYearSpinner() {
         // إعداد قائمة السنوات (آخر 5 سنوات + الحالي + قادم سنة)
         int currentYear = Calendar.getInstance().get(Calendar.YEAR);
-        for (int i = currentYear - 2; i <= currentYear + 1; i++) {
-            yearsList.add(i);
-        }
+        yearsList.addAll(DateRangeHelper.buildYearRange(currentYear));
         ArrayAdapter<Integer> yearAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, yearsList);
         yearAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -89,44 +88,23 @@ public class ReportsActivity extends AppCompatActivity {
     }
 
     private void updatePieChart() {
-        Calendar cal = Calendar.getInstance();
-        cal.set(Calendar.YEAR, selectedYear);
         int month = Calendar.getInstance().get(Calendar.MONTH);
-        cal.set(Calendar.MONTH, month);
-        cal.set(Calendar.DAY_OF_MONTH, 1);
-        cal.set(Calendar.HOUR_OF_DAY, 0);
-        cal.set(Calendar.MINUTE, 0);
-        cal.set(Calendar.SECOND, 0);
-        Date start = cal.getTime();
-
-        cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
-        cal.set(Calendar.HOUR_OF_DAY, 23);
-        cal.set(Calendar.MINUTE, 59);
-        cal.set(Calendar.SECOND, 59);
-        Date end = cal.getTime();
+        Date start = DateRangeHelper.getMonthStart(selectedYear, month);
+        Date end = DateRangeHelper.getMonthEnd(selectedYear, month);
 
         viewModel.getTransactionsByDateRange(start, end).observe(this, transactions -> {
             if (transactions == null) return;
 
-            Map<Integer, Double> expenseByCategory = new HashMap<>();
-            for (Transaction t : transactions) {
-                if ("expense".equals(t.getType())) {
-                    expenseByCategory.put(t.getCategoryId(),
-                            expenseByCategory.getOrDefault(t.getCategoryId(), 0.0) + t.getAmount());
-                }
-            }
+            Map<Integer, Double> expenseByCategory = ReportCalculator.calculateExpenseByCategory(transactions);
 
             viewModel.getAllCategories().observe(this, categories -> {
                 if (categories == null) return;
 
-                Map<Integer, String> categoryNames = new HashMap<>();
-                for (Category cat : categories) {
-                    categoryNames.put(cat.getId(), cat.getName());
-                }
+                Map<Integer, String> categoryNames = ReportCalculator.mapCategoryNames(categories);
 
                 ArrayList<PieEntry> entries = new ArrayList<>();
                 for (Map.Entry<Integer, Double> entry : expenseByCategory.entrySet()) {
-                    String name = categoryNames.getOrDefault(entry.getKey(), "أخرى");
+                    String name = ReportCalculator.resolveCategoryName(categoryNames, entry.getKey());
                     entries.add(new PieEntry(entry.getValue().floatValue(), name));
                 }
 
@@ -152,40 +130,15 @@ public class ReportsActivity extends AppCompatActivity {
     }
 
     private void updateBarChart() {
-
-
-        Calendar cal = Calendar.getInstance();
-        cal.set(Calendar.YEAR, selectedYear);
-        cal.set(Calendar.MONTH, 0);
-        cal.set(Calendar.DAY_OF_MONTH, 1);
-        cal.set(Calendar.HOUR_OF_DAY, 0);
-        cal.set(Calendar.MINUTE, 0);
-        cal.set(Calendar.SECOND, 0);
-        Date startYear = cal.getTime();
-
-        cal.set(Calendar.MONTH, 11);
-        cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
-        cal.set(Calendar.HOUR_OF_DAY, 23);
-        cal.set(Calendar.MINUTE, 59);
-        cal.set(Calendar.SECOND, 59);
-        Date endYear = cal.getTime();
+        Date startYear = DateRangeHelper.getYearStart(selectedYear);
+        Date endYear = DateRangeHelper.getYearEnd(selectedYear);
 
         viewModel.getTransactionsByDateRange(startYear, endYear).observe(this, transactions -> {
             if (transactions == null) return;
 
-            double[] incomeByMonth = new double[12];
-            double[] expenseByMonth = new double[12];
-
-            for (Transaction t : transactions) {
-                Calendar transCal = Calendar.getInstance();
-                transCal.setTime(t.getDate());
-                int month = transCal.get(Calendar.MONTH); // 0-11
-                if ("income".equals(t.getType())) {
-                    incomeByMonth[month] += t.getAmount();
-                } else {
-                    expenseByMonth[month] += t.getAmount();
-                }
-            }
+            ReportCalculator.MonthlyTotals totals = ReportCalculator.calculateMonthlyTotals(transactions);
+            double[] incomeByMonth = totals.getIncomeByMonth();
+            double[] expenseByMonth = totals.getExpenseByMonth();
 
             ArrayList<BarEntry> incomeEntries = new ArrayList<>();
             ArrayList<BarEntry> expenseEntries = new ArrayList<>();
@@ -208,10 +161,7 @@ public class ReportsActivity extends AppCompatActivity {
             binding.barChart.setFitBars(true);
             binding.barChart.getXAxis().setPosition(XAxis.XAxisPosition.BOTTOM);
             binding.barChart.getXAxis().setGranularity(1f);
-            binding.barChart.getXAxis().setValueFormatter(new IndexAxisValueFormatter(new String[]{
-                    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-                    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
-            }));
+            binding.barChart.getXAxis().setValueFormatter(new IndexAxisValueFormatter(DateRangeHelper.ARABIC_MONTHS));
             binding.barChart.getAxisLeft().setAxisMinimum(0f);
             binding.barChart.getLegend().setEnabled(true);
             binding.barChart.invalidate();

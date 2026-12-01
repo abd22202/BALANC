@@ -17,6 +17,7 @@ import com.example.balanc.adaptre.TransactionsAdapter;
 import com.example.balanc.databinding.FragmentTransactionListBinding;
 import com.example.balanc.database.MyBalanceViewModel;
 import com.example.balanc.database.Transaction;
+import com.example.balanc.logic.ReportCalculator;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -84,10 +85,7 @@ public class TransactionListFragment extends Fragment {
     }
 
     private void applyFilter() {
-        List<Transaction> filtered = new ArrayList<>(allTransactions);
-        if (!"all".equals(type)) {
-            filtered.removeIf(t -> !t.getType().equals(type));
-        }
+        List<Transaction> filtered = ReportCalculator.filterByType(allTransactions, type);
         adapter.updateTransactions(filtered);
         binding.tvEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
     }
