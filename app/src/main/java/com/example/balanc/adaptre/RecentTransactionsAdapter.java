@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.balanc.R;
 import com.example.balanc.database.Transaction;
+import com.example.balanc.logic.ReportCalculator;
 
 import java.text.SimpleDateFormat;
 import java.util.List;
@@ -34,8 +35,8 @@ public class RecentTransactionsAdapter extends RecyclerView.Adapter<RecentTransa
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Transaction transaction = transactions.get(position);
-        holder.tvCategoryName.setText("فئة " + transaction.getCategoryId()); // مؤقتاً، لاحقاً نعرض اسم الفئة الحقيقي
-        holder.tvAmount.setText(String.format(Locale.US, "%.2f", transaction.getAmount()));
+        holder.tvCategoryName.setText(ReportCalculator.formatCategoryLabel(transaction.getCategoryId())); // مؤقتاً، لاحقاً نعرض اسم الفئة الحقيقي
+        holder.tvAmount.setText(ReportCalculator.formatAmount(transaction.getAmount()));
 
         SimpleDateFormat sdf = new SimpleDateFormat("hh:mm a", Locale.getDefault());
         holder.tvTime.setText(sdf.format(transaction.getDate()));

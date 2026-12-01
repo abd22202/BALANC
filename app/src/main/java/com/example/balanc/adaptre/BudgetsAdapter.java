@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.balanc.R;
 import com.example.balanc.database.Category;
+import com.example.balanc.logic.BudgetCalculator;
 import java.util.List;
 
 public class BudgetsAdapter extends RecyclerView.Adapter<BudgetsAdapter.ViewHolder> {
@@ -49,12 +50,11 @@ public class BudgetsAdapter extends RecyclerView.Adapter<BudgetsAdapter.ViewHold
         double spent = spentMap.getOrDefault(category.getId(), 0.0);
         double limit = limitMap.getOrDefault(category.getId(), 0.0);
 
-        holder.tvSpent.setText(String.format("المصروف: %.2f", spent));
-        holder.tvLimit.setText(String.format("الميزانية: %.2f", limit));
+        holder.tvSpent.setText(BudgetCalculator.formatSpentLabel(spent));
+        holder.tvLimit.setText(BudgetCalculator.formatLimitLabel(limit));
 
         if (limit > 0) {
-            int progress = (int) ((spent / limit) * 100);
-            progress = Math.min(progress, 100);
+            int progress = BudgetCalculator.calculateProgress(spent, limit);
             holder.progress.setProgress(progress);
             if (progress > 100) {
                 holder.progress.getProgressDrawable().setColorFilter(

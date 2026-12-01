@@ -19,11 +19,12 @@ import com.example.balanc.adaptre.RecentTransactionsAdapter;
 import com.example.balanc.database.MyBalanceViewModel;
 import com.example.balanc.database.Transaction;
 import com.example.balanc.databinding.FragmentDashboardBinding; // إذا كنت تستخدم ViewBinding
+import com.example.balanc.logic.DateRangeHelper;
+import com.example.balanc.logic.ReportCalculator;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 public class DashboardFragment extends Fragment {
 
@@ -31,8 +32,6 @@ public class DashboardFragment extends Fragment {
     private MyBalanceViewModel viewModel;
     private RecentTransactionsAdapter adapter;
     private int currentMonth, currentYear;
-    private final String[] monthNames = {"يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-            "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
 
     @Nullable
     @Override
@@ -98,31 +97,20 @@ public class DashboardFragment extends Fragment {
 
 
     private void changeMonth(int delta) {
-        Calendar cal = Calendar.getInstance();
-        cal.set(Calendar.YEAR, currentYear);
-        cal.set(Calendar.MONTH, currentMonth);
-        cal.add(Calendar.MONTH, delta);
-        currentMonth = cal.get(Calendar.MONTH);
-        currentYear = cal.get(Calendar.YEAR);
+        DateRangeHelper.MonthYear next = DateRangeHelper.shiftMonth(currentYear, currentMonth, delta);
+        currentMonth = next.getMonth();
+        currentYear = next.getYear();
         updateMonthDisplay();
         loadDataForMonth();
     }
 
     private void updateMonthDisplay() {
-        binding.tvCurrentMonth.setText(monthNames[currentMonth] + " " + currentYear);
+        binding.tvCurrentMonth.setText(DateRangeHelper.formatMonthYear(currentMonth, currentYear));
     }
 
     private void loadDataForMonth() {
-
-        Calendar cal = Calendar.getInstance();
-        cal.set(currentYear, currentMonth, 1, 0, 0, 0);
-        Date start = cal.getTime();
-        cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
-        cal.set(Calendar.HOUR_OF_DAY, 23);
-        cal.set(Calendar.MINUTE, 59);
-        cal.set(Calendar.SECOND, 59);
-        Date end = cal.getTime();
-
+        Date start = DateRangeHelper.getMonthStart(currentYear, currentMonth);
+        Date end = DateRangeHelper.getMonthEnd(currentYear, currentMonth);
 
         viewModel.getTransactionsByDateRange(start, end).observe(getViewLifecycleOwner(), transactions -> {
             if (transactions != null) {
@@ -133,22 +121,11 @@ public class DashboardFragment extends Fragment {
     }
 
     private void updateUI(List<Transaction> transactions) {
-        double totalIncome = 0;
-        double totalExpense = 0;
+        ReportCalculator.BalanceSummary summary = ReportCalculator.calculateBalanceSummary(transactions);
 
-        for (Transaction t : transactions) {
-            if ("income".equals(t.getType())) {
-                totalIncome += t.getAmount();
-            } else {
-                totalExpense += t.getAmount();
-            }
-        }
-
-        double balance = totalIncome - totalExpense;
-
-        binding.tvBalanceAmount.setText(String.format(Locale.US, "%.2f", balance));
-        binding.tvIncomeAmount.setText(String.format(Locale.US, "+%.2f", totalIncome));
-        binding.tvExpenseAmount.setText(String.format(Locale.US, "-%.2f", totalExpense));
+        binding.tvBalanceAmount.setText(ReportCalculator.formatAmount(summary.getBalance()));
+        binding.tvIncomeAmount.setText(ReportCalculator.formatSignedAmount("income", summary.getTotalIncome()));
+        binding.tvExpenseAmount.setText(ReportCalculator.formatSignedAmount("expense", summary.getTotalExpense()));
     }
 
     @Override

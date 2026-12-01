@@ -13,6 +13,7 @@ import com.example.balanc.adaptre.CategoryPagerAdapter;
 import com.example.balanc.databinding.ActivityCategoriesBinding;
 import com.example.balanc.database.Category;
 import com.example.balanc.database.MyBalanceViewModel;
+import com.example.balanc.logic.InputValidator;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
@@ -85,13 +86,17 @@ public class CategoriesActivity extends AppCompatActivity {
         builder.setView(view)
                 .setTitle(category == null ? "إضافة فئة" : "تعديل فئة")
                 .setPositiveButton("حفظ", (dialog, which) -> {
-                    String name = etName.getText().toString().trim();
-                    String icon = etIcon.getText().toString().trim();
-                    if (name.isEmpty()) {
+                    String name;
+                    try {
+                        name = InputValidator.normalizeCategoryName(etName.getText().toString());
+                    } catch (IllegalArgumentException e) {
                         Toast.makeText(this, "ادخل اسم الفئة", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    if (icon.isEmpty()) icon = "ادخل رمز او اختصار الفئة";
+                    String icon = InputValidator.normalizeCategoryIcon(
+                            etIcon.getText().toString(),
+                            InputValidator.DEFAULT_CATEGORY_ICON_PLACEHOLDER
+                    );
 
                     if (category == null) {
                         Category newCategory = new Category(name, icon, getRandomColor());
@@ -109,7 +114,6 @@ public class CategoriesActivity extends AppCompatActivity {
     }
 
     private int getRandomColor() {
-        int[] colors = {0xFF6200EE, 0xFF4CAF50, 0xFFFF5722, 0xFF2196F3, 0xFFFFC107, 0xFFE91E63, 0xFF9C27B0};
-        return colors[(int) (Math.random() * colors.length)];
+        return InputValidator.getRandomColor(InputValidator.CATEGORY_PALETTE_COLORS);
     }
 }

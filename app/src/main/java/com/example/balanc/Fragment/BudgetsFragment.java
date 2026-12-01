@@ -14,6 +14,8 @@ import com.example.balanc.databinding.FragmentBudgetsBinding;
 import com.example.balanc.database.Category;
 import com.example.balanc.database.Transaction;
 import com.example.balanc.database.MyBalanceViewModel;
+import com.example.balanc.logic.DateRangeHelper;
+import com.example.balanc.logic.ReportCalculator;
 import com.github.mikephil.charting.components.XAxis;
 import com.github.mikephil.charting.data.*;
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
@@ -49,10 +51,7 @@ public class BudgetsFragment extends Fragment {
 
     private void setupYearSpinner() {
         int currentYear = Calendar.getInstance().get(Calendar.YEAR);
-        List<Integer> yearsList = new ArrayList<>();
-        for (int i = currentYear - 2; i <= currentYear + 1; i++) {
-            yearsList.add(i);
-        }
+        List<Integer> yearsList = DateRangeHelper.buildYearRange(currentYear);
         ArrayAdapter<Integer> yearAdapter = new ArrayAdapter<>(requireContext(),
                 android.R.layout.simple_spinner_item, yearsList);
         yearAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -97,38 +96,14 @@ public class BudgetsFragment extends Fragment {
     }
 
     private void updatePieChart() {
-
-        Calendar cal = Calendar.getInstance();
-        int currentMonth = cal.get(Calendar.MONTH);
-        int currentYear = cal.get(Calendar.YEAR);
-
-        List<Transaction> monthTransactions = new ArrayList<>();
-        for (Transaction t : allTransactions) {
-            Calendar transCal = Calendar.getInstance();
-            transCal.setTime(t.getDate());
-            if (transCal.get(Calendar.YEAR) == selectedYear && transCal.get(Calendar.MONTH) == currentMonth) {
-                monthTransactions.add(t);
-            }
-        }
-
-
-        Map<Integer, Double> expenseByCategory = new HashMap<>();
-        for (Transaction t : monthTransactions) {
-            if ("expense".equals(t.getType())) {
-                expenseByCategory.put(t.getCategoryId(),
-                        expenseByCategory.getOrDefault(t.getCategoryId(), 0.0) + t.getAmount());
-            }
-        }
-
-        // Build category name map
-        Map<Integer, String> categoryNames = new HashMap<>();
-        for (Category cat : allCategories) {
-            categoryNames.put(cat.getId(), cat.getName());
-        }
+        int currentMonth = Calendar.getInstance().get(Calendar.MONTH);
+        List<Transaction> monthTransactions = DateRangeHelper.filterByMonth(allTransactions, selectedYear, currentMonth);
+        Map<Integer, Double> expenseByCategory = ReportCalculator.calculateExpenseByCategory(monthTransactions);
+        Map<Integer, String> categoryNames = ReportCalculator.mapCategoryNames(allCategories);
 
         ArrayList<PieEntry> entries = new ArrayList<>();
         for (Map.Entry<Integer, Double> entry : expenseByCategory.entrySet()) {
-            String name = categoryNames.getOrDefault(entry.getKey(), "أخرى");
+            String name = ReportCalculator.resolveCategoryName(categoryNames, entry.getKey());
             entries.add(new PieEntry(entry.getValue().floatValue(), name));
         }
         if (entries.isEmpty()) {
@@ -151,27 +126,10 @@ public class BudgetsFragment extends Fragment {
     }
 
     private void updateBarChart() {
-        List<Transaction> yearTransactions = new ArrayList<>();
-        for (Transaction t : allTransactions) {
-            Calendar transCal = Calendar.getInstance();
-            transCal.setTime(t.getDate());
-            if (transCal.get(Calendar.YEAR) == selectedYear) {
-                yearTransactions.add(t);
-            }
-        }
-
-        double[] incomeByMonth = new double[12];
-        double[] expenseByMonth = new double[12];
-        for (Transaction t : yearTransactions) {
-            Calendar transCal = Calendar.getInstance();
-            transCal.setTime(t.getDate());
-            int month = transCal.get(Calendar.MONTH);
-            if ("income".equals(t.getType())) {
-                incomeByMonth[month] += t.getAmount();
-            } else {
-                expenseByMonth[month] += t.getAmount();
-            }
-        }
+        List<Transaction> yearTransactions = DateRangeHelper.filterByYear(allTransactions, selectedYear);
+        ReportCalculator.MonthlyTotals totals = ReportCalculator.calculateMonthlyTotals(yearTransactions);
+        double[] incomeByMonth = totals.getIncomeByMonth();
+        double[] expenseByMonth = totals.getExpenseByMonth();
 
         ArrayList<BarEntry> incomeEntries = new ArrayList<>();
         ArrayList<BarEntry> expenseEntries = new ArrayList<>();
@@ -194,10 +152,7 @@ public class BudgetsFragment extends Fragment {
         binding.barChart.setFitBars(true);
         binding.barChart.getXAxis().setPosition(XAxis.XAxisPosition.BOTTOM);
         binding.barChart.getXAxis().setGranularity(1f);
-        binding.barChart.getXAxis().setValueFormatter(new IndexAxisValueFormatter(new String[]{
-                "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-                "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
-        }));
+        binding.barChart.getXAxis().setValueFormatter(new IndexAxisValueFormatter(DateRangeHelper.ARABIC_MONTHS));
         binding.barChart.getAxisLeft().setAxisMinimum(0f);
         binding.barChart.getLegend().setEnabled(true);
         binding.barChart.invalidate();

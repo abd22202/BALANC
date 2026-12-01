@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.balanc.R;
 import com.example.balanc.database.Transaction;
+import com.example.balanc.logic.ReportCalculator;
 import java.text.SimpleDateFormat;
 import java.util.List;
 import java.util.Locale;
@@ -61,17 +62,15 @@ public class TransactionsAdapter extends RecyclerView.Adapter<TransactionsAdapte
         }
 
         void bind(Transaction transaction, OnItemClickListener listener) {
-            tvCategoryName.setText("فئة " + transaction.getCategoryId());
-            tvAmount.setText(String.format(Locale.US, "%.2f", transaction.getAmount()));
+            tvCategoryName.setText(ReportCalculator.formatCategoryLabel(transaction.getCategoryId()));
             SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy hh:mm a", Locale.getDefault());
             tvTime.setText(sdf.format(transaction.getDate()));
 
+            tvAmount.setText(ReportCalculator.formatSignedAmount(transaction.getType(), transaction.getAmount()));
             if ("income".equals(transaction.getType())) {
                 tvAmount.setTextColor(itemView.getContext().getColor(R.color.green));
-                tvAmount.setText("+" + tvAmount.getText());
             } else {
                 tvAmount.setTextColor(itemView.getContext().getColor(R.color.red));
-                tvAmount.setText("-" + tvAmount.getText());
             }
 
             itemView.setOnClickListener(v -> listener.onItemClick(transaction));

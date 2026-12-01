@@ -13,9 +13,9 @@ import com.example.balanc.adaptre.TransactionsAdapter;
 import com.example.balanc.databinding.FragmentTransactionListBinding;
 import com.example.balanc.database.MyBalanceViewModel;
 import com.example.balanc.database.Transaction;
+import com.example.balanc.logic.ReportCalculator;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class CategoryTransactionsFragment extends Fragment {
 
@@ -77,9 +77,7 @@ public class CategoryTransactionsFragment extends Fragment {
     }
 
     private void filterByCategory() {
-        List<Transaction> filtered = allTransactions.stream()
-                .filter(t -> t.getCategoryId() == categoryId)
-                .collect(Collectors.toList());
+        List<Transaction> filtered = ReportCalculator.filterByCategory(allTransactions, categoryId);
         adapter.updateTransactions(filtered);
         binding.tvEmpty.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
     }
